@@ -435,6 +435,17 @@ body.resizing{user-select:none;-webkit-user-select:none;cursor:col-resize}
 .db table{border-collapse:collapse;font-size:13px;width:100%;margin:8px 0}
 .db td,.db th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 .db pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font-size:12px}
+
+/* polish: hit areas, steady numbers, wrapping, smoothing, photo edges */
+.x{position:relative}
+.x::after{content:'';position:absolute;left:50%;top:50%;width:40px;height:40px;transform:translate(-50%,-50%)}
+#zoomVal,#opaVal,#count,#prCount,.key small,input[type=number]{font-variant-numeric:tabular-nums}
+h1,h2,h3,h4,.pisub{text-wrap:balance}
+p,li,figcaption,td{text-wrap:pretty}
+body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+.pigal img{outline:1px solid rgba(0,0,0,.1);outline-offset:-1px}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pigal img{outline-color:rgba(255,255,255,.1)}}
+:root[data-theme="dark"] .pigal img{outline-color:rgba(255,255,255,.1)}
 </style>
 </head>
 <body>

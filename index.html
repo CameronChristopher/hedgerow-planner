@@ -351,7 +351,8 @@ body .dia input[type=number]{width:68px;padding:4px 6px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pimore{font-size:14px;margin:0 0 12px;white-space:pre-line}
 .pisrc{font-size:12px;margin:0}
-#piBody .pisrc,#piBody .pigal>p,#piBody .pigal figcaption,#piBody .ps{font-size:12px;line-height:1.4;color:var(--muted)}
+#piBody .pisrc,#piBody .pigal>p,#piBody .ps{font-size:12px;line-height:1.4;color:var(--muted)}
+#piBody .pigal figcaption{font-size:10.5px;line-height:1.35;color:var(--muted)}
 #piBody .pigal figcaption{margin-top:4px}
 .phen{--pc1:#ececec;--pc2:#e6e6e6;--pc3:#e0e0e0;--pgl:var(--panel);--pmo:#a3a3a3;--pic:#9a9a9a;margin:0 0 14px}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .phen{--pc1:#4a4a4a;--pc2:#424242;--pc3:#3a3a3a;--pmo:#8a8a8a;--pic:#8a8a8a}}
@@ -1970,12 +1971,12 @@ Snowberry (deciduous with berries),Snowberry,12,4,Small shrubs</pre>
     var b = $('piBody'); b.innerHTML = '';
     function add(tag, cls, text){ var x = document.createElement(tag); if(cls) x.className = cls; if(text !== undefined) x.textContent = text; b.appendChild(x); return x; }
     add('p', 'pisub', [LAYER_FULL[p[0]] || d.type, d.leaf, d.origin].filter(Boolean).join(' · '));
-    var gal = add('div', 'pigal'); gal.setAttribute('aria-busy', 'true');
-    var wait = document.createElement('p'); wait.className = 'sub'; wait.textContent = 'Loading photos from iNaturalist…'; gal.appendChild(wait);
     if(d.flags.length){
       var tg = add('ul', 'pitags'); tg.setAttribute('aria-label', 'Characteristics');
       d.flags.forEach(function(f){ var li = document.createElement('li'); li.textContent = f; tg.appendChild(li); });
     }
+    var gal = add('div', 'pigal'); gal.setAttribute('aria-busy', 'true');
+    var wait = document.createElement('p'); wait.className = 'sub'; wait.textContent = 'Loading photos from iNaturalist…'; gal.appendChild(wait);
     var tbl = add('table', 'pitable'), tb = document.createElement('tbody');
     tbl.innerHTML = '<colgroup><col class="k"><col></colgroup>'; tbl.appendChild(tb);
     var cap = document.createElement('caption'); cap.className = 'vh'; cap.textContent = 'Plant details'; tbl.insertBefore(cap, tb);

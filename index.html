@@ -351,6 +351,9 @@ body .dia input[type=number]{width:68px;padding:4px 6px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pimore{font-size:14px;margin:0 0 12px;white-space:pre-line}
 .pisrc{font-size:12px;margin:0}
+#piBody .pigal figure a{position:relative;display:block}
+#piBody .pibase{position:absolute;left:6px;top:6px;padding:2px 7px;border-radius:999px;background:rgba(20,20,20,.72);color:#fff;font-size:10.5px;line-height:1.4;pointer-events:none}
+#piBody .pibasenote{grid-column:1/-1;margin:0;font-size:12px;line-height:1.4;color:var(--muted)}
 #piBody .pimore2{margin:-4px 0 14px;font-size:12px;line-height:1.4;color:var(--muted)}
 #piBody .pisrc,#piBody .pigal>p,#piBody .ps{font-size:12px;line-height:1.4;color:var(--muted)}
 #piBody .pigal figcaption{font-size:10.5px;line-height:1.35;color:var(--muted)}
@@ -2018,11 +2021,13 @@ Snowberry (deciduous with berries),Snowberry,12,4,Small shrubs</pre>
     var ia = document.createElement('a'); ia.href = 'https://www.inaturalist.org/taxa/search?q=' + encodeURIComponent(d.inat); ia.target = '_blank'; ia.rel = 'noopener noreferrer'; ia.textContent = 'iNaturalist';
     srcLine(false);
     $('plantDlg').showModal(); b.scrollTop = 0;
-    function fig(url, href, alt, credit){
+    var cvName = cultivarOf(i);
+    function fig(url, href, alt, credit, base){
       var f = document.createElement('figure');
       var a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
-      var im = document.createElement('img'); im.loading = 'lazy'; im.src = url; im.alt = alt;
+      var im = document.createElement('img'); im.loading = 'lazy'; im.src = url; im.alt = alt + (base ? ' (may show the base species)' : '');
       a.appendChild(im); f.appendChild(a);
+      if(base){ var bd = document.createElement('span'); bd.className = 'pibase'; bd.textContent = 'May be base species'; bd.title = 'This photo may show ' + base + ' rather than the \u2018' + cvName + '\u2019 variety'; a.appendChild(bd); }
       var fc = document.createElement('figcaption'); fc.textContent = credit || ''; f.appendChild(fc);
       gal.appendChild(f);
     }
@@ -2036,8 +2041,12 @@ Snowberry (deciduous with berries),Snowberry,12,4,Small shrubs</pre>
     .then(function(x){
       if(!gal.isConnected) return;
       gal.removeAttribute('aria-busy'); gal.innerHTML = '';
-      x.got.forEach(function(ph, k){ fig(ph.medium_url || ph.url, 'https://www.inaturalist.org/photos/' + ph.id, x.r.name + ', photo ' + (k + 1), ph.attribution); });
-      x.cp.forEach(function(ph, k){ fig(ph.url, ph.href, x.r.name + ', photo ' + (x.got.length + k + 1), ph.credit); });
+      var baseName = cvName ? d.inat : '', n = 0;
+      // photos that show the named variety come first
+      x.cp.filter(function(ph){ return ph.cv; }).forEach(function(ph){ fig(ph.url, ph.href, x.r.name + ', photo ' + (++n), ph.credit, ''); });
+      x.got.forEach(function(ph){ fig(ph.medium_url || ph.url, 'https://www.inaturalist.org/photos/' + ph.id, x.r.name + ', photo ' + (++n), ph.attribution, baseName); });
+      x.cp.filter(function(ph){ return !ph.cv; }).forEach(function(ph){ fig(ph.url, ph.href, x.r.name + ', photo ' + (++n), ph.credit, baseName); });
+      if(cvName && gal.querySelector('.pibase')){ var bn = document.createElement('p'); bn.className = 'pibasenote'; bn.textContent = 'Photos marked \u201cMay be base species\u201d come from a search for ' + d.inat + ' and may not show the \u2018' + cvName + '\u2019 variety.'; gal.appendChild(bn); }
       if(x.cp.length) srcLine(true);
       if(x.got.length < 4) moreLinks(i, d, more);
       if(!x.got.length && !x.cp.length){
@@ -2053,11 +2062,16 @@ Snowberry (deciduous with berries),Snowberry,12,4,Small shrubs</pre>
     });
   }
   // Backup photo source: Wikimedia Commons (openly licensed), used when iNaturalist has fewer than 4 photos
-  function commonsQuery(i){
+  // the named variety a preset stands for, e.g. 'Compacta' (not for presets that only mention cultivars as options)
+  function cultivarOf(i){
     var d = PLANTINFO[i], cv = /'([^']+)'/.exec(d.sci);
+    return cv && !/cultivar/i.test(d.sci) ? cv[1] : '';
+  }
+  function commonsQuery(i){
+    var d = PLANTINFO[i], cv = cultivarOf(i);
     var base = d.inat.replace(/×\s*/g, '').trim();
     var qs = [];
-    if(cv) qs.push(base + ' ' + cv[1]);
+    if(cv) qs.push(base + ' ' + cv);
     qs.push(base);
     return qs;
   }
@@ -2079,7 +2093,7 @@ Snowberry (deciduous with berries),Snowberry,12,4,Small shrubs</pre>
         function txt(h){ var t = document.createElement('div'); t.innerHTML = h || ''; return (t.textContent || '').replace(/\s+/g, ' ').trim(); }
         var who = txt(md.Artist && md.Artist.value) || txt(md.Credit && md.Credit.value) || 'Unknown photographer';
         var lic = txt(md.LicenseShortName && md.LicenseShortName.value);
-        return {url: ii.thumburl || ii.url, href: ii.descriptionurl, credit: '(c) ' + who + (lic ? ', ' + lic : '') + ' · Wikimedia Commons'};
+        return {title: pg.title, url: ii.thumburl || ii.url, href: ii.descriptionurl, credit: '(c) ' + who + (lic ? ', ' + lic : '') + ' · Wikimedia Commons'};
       });
     });
     commonsCache[q].catch(function(){ delete commonsCache[q]; });
@@ -2090,7 +2104,15 @@ Snowberry (deciduous with berries),Snowberry,12,4,Small shrubs</pre>
     return qs.reduce(function(pr, q){
       return pr.then(function(){
         if(out.length >= need) return;
-        return commonsSearch(q).then(function(list){ list.forEach(function(ph){ if(out.length < need && !seen[ph.href]){ seen[ph.href] = 1; out.push(ph); } }); }, function(){});
+        var cv = cultivarOf(i), cvq = cv && q === qs[0];
+        return commonsSearch(q).then(function(list){ list.forEach(function(ph){
+          if(out.length < need && !seen[ph.href]){
+            seen[ph.href] = 1;
+            // a photo counts as the variety only if it came from the variety search and its file name names the variety
+            var cvMatch = cvq && ph.title.toLowerCase().replace(/[^a-z0-9]/g, '').indexOf(cv.toLowerCase().replace(/[^a-z0-9]/g, '')) >= 0;
+            out.push({url: ph.url, href: ph.href, credit: ph.credit, cv: cvMatch});
+          }
+        }); }, function(){});
       });
     }, Promise.resolve()).then(function(){ return out; });
   }

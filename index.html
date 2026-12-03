@@ -351,6 +351,7 @@ body .dia input[type=number]{width:68px;padding:4px 6px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pimore{font-size:14px;margin:0 0 12px;white-space:pre-line}
 .pisrc{font-size:12px;margin:0}
+#piBody .pimore2{margin:-4px 0 14px;font-size:12px;line-height:1.4;color:var(--muted)}
 #piBody .pisrc,#piBody .pigal>p,#piBody .ps{font-size:12px;line-height:1.4;color:var(--muted)}
 #piBody .pigal figcaption{font-size:10.5px;line-height:1.35;color:var(--muted)}
 #piBody .pigal figcaption{margin-top:4px}
@@ -2000,29 +2001,107 @@ Snowberry (deciduous with berries),Snowberry,12,4,Small shrubs</pre>
     var chartSrc = phenoChart(PHENO[i], add, PHNOTES[i]);
     if(chartSrc) b.appendChild(chartSrc);
     var src = add('p', 'sub pisrc');
-    src.appendChild(document.createTextNode('Plant details from the NPSF Sortable Hedgerows Plant Table. Photos from '));
+    var more = document.createElement('p'); more.className = 'sub pimore2'; more.hidden = true; gal.after(more);
+    function srcLine(useC){
+      src.textContent = '';
+      src.appendChild(document.createTextNode('Plant details from the NPSF Sortable Hedgerows Plant Table. Photos from '));
+      src.appendChild(ia);
+      if(useC){ src.appendChild(document.createTextNode(' and ')); var ca = document.createElement('a'); ca.href = 'https://commons.wikimedia.org/w/index.php?search=' + encodeURIComponent(commonsQuery(i)[0]) + '&title=Special:MediaSearch&type=image'; ca.target = '_blank'; ca.rel = 'noopener noreferrer'; ca.textContent = 'Wikimedia Commons'; src.appendChild(ca); }
+      src.appendChild(document.createTextNode(', each used under its photographer’s license.'));
+    }
     var ia = document.createElement('a'); ia.href = 'https://www.inaturalist.org/taxa/search?q=' + encodeURIComponent(d.inat); ia.target = '_blank'; ia.rel = 'noopener noreferrer'; ia.textContent = 'iNaturalist';
-    src.appendChild(ia); src.appendChild(document.createTextNode(', each used under its photographer’s license.'));
+    srcLine(false);
     $('plantDlg').showModal(); b.scrollTop = 0;
-    inatPhotos(d.inat).then(function(r){
+    function fig(url, href, alt, credit){
+      var f = document.createElement('figure');
+      var a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      var im = document.createElement('img'); im.loading = 'lazy'; im.src = url; im.alt = alt;
+      a.appendChild(im); f.appendChild(a);
+      var fc = document.createElement('figcaption'); fc.textContent = credit || ''; f.appendChild(fc);
+      gal.appendChild(f);
+    }
+    var inatOk = false;
+    inatPhotos(d.inat).then(function(r){ inatOk = true; ia.href = 'https://www.inaturalist.org/taxa/' + r.id; return r; }, function(){ return {name: d.inat, photos: []}; })
+    .then(function(r){
+      var got = r.photos.slice(0, 6);
+      var need = got.length < 4 ? 6 - got.length : 0;
+      return (need ? commonsPhotos(i, need).catch(function(){ return []; }) : Promise.resolve([])).then(function(cp){ return {r: r, got: got, cp: cp}; });
+    })
+    .then(function(x){
+      if(!gal.isConnected) return;
       gal.removeAttribute('aria-busy'); gal.innerHTML = '';
-      ia.href = 'https://www.inaturalist.org/taxa/' + r.id;
-      if(!r.photos.length){ wait.textContent = 'No photos found on iNaturalist.'; gal.appendChild(wait); return; }
-      r.photos.forEach(function(ph, k){
-        var f = document.createElement('figure');
-        var a = document.createElement('a'); a.href = 'https://www.inaturalist.org/photos/' + ph.id; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        var im = document.createElement('img'); im.loading = 'lazy'; im.src = ph.medium_url || ph.url; im.alt = r.name + ', photo ' + (k + 1);
-        a.appendChild(im); f.appendChild(a);
-        var fc = document.createElement('figcaption'); fc.textContent = ph.attribution || ''; f.appendChild(fc);
-        gal.appendChild(f);
-      });
-    }).catch(function(){
-      gal.removeAttribute('aria-busy'); gal.innerHTML = '';
-      var m = document.createElement('p'); m.className = 'sub';
-      m.appendChild(document.createTextNode('Photos couldn’t be loaded right now. '));
-      var l = document.createElement('a'); l.href = ia.href; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.textContent = 'See ' + d.inat + ' on iNaturalist';
-      m.appendChild(l); gal.appendChild(m);
+      x.got.forEach(function(ph, k){ fig(ph.medium_url || ph.url, 'https://www.inaturalist.org/photos/' + ph.id, x.r.name + ', photo ' + (k + 1), ph.attribution); });
+      x.cp.forEach(function(ph, k){ fig(ph.url, ph.href, x.r.name + ', photo ' + (x.got.length + k + 1), ph.credit); });
+      if(x.cp.length) srcLine(true);
+      if(x.got.length < 4) moreLinks(i, d, more);
+      if(!x.got.length && !x.cp.length){
+        var m = document.createElement('p'); m.className = 'sub';
+        if(inatOk) m.textContent = 'No photos found on iNaturalist or Wikimedia Commons.';
+        else {
+          m.appendChild(document.createTextNode('Photos couldn’t be loaded right now. '));
+          var l = document.createElement('a'); l.href = ia.href; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.textContent = 'See ' + d.inat + ' on iNaturalist';
+          m.appendChild(l);
+        }
+        gal.appendChild(m);
+      }
     });
+  }
+  // Backup photo source: Wikimedia Commons (openly licensed), used when iNaturalist has fewer than 4 photos
+  function commonsQuery(i){
+    var d = PLANTINFO[i], cv = /'([^']+)'/.exec(d.sci);
+    var base = d.inat.replace(/×\s*/g, '').trim();
+    var qs = [];
+    if(cv) qs.push(base + ' ' + cv[1]);
+    qs.push(base);
+    return qs;
+  }
+  var commonsCache = {};
+  function commonsSearch(q){
+    if(commonsCache[q]) return commonsCache[q];
+    var url = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=20'
+      + '&gsrsearch=' + encodeURIComponent('filetype:bitmap ' + q)
+      + '&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=480&iiextmetadatafilter=Artist|LicenseShortName|Credit';
+    commonsCache[q] = fetch(url).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); }).then(function(j){
+      var pages = j.query && j.query.pages ? Object.keys(j.query.pages).map(function(k){ return j.query.pages[k]; }) : [];
+      pages.sort(function(a, b){ return (a.index || 0) - (b.index || 0); });
+      var genus = q.split(' ')[0].toLowerCase();
+      return pages.filter(function(pg){
+        var ii = pg.imageinfo && pg.imageinfo[0];
+        return ii && /^image\/(jpeg|png|webp)$/.test(ii.mime || '') && String(pg.title).toLowerCase().indexOf(genus) >= 0;
+      }).map(function(pg){
+        var ii = pg.imageinfo[0], md = ii.extmetadata || {};
+        function txt(h){ var t = document.createElement('div'); t.innerHTML = h || ''; return (t.textContent || '').replace(/\s+/g, ' ').trim(); }
+        var who = txt(md.Artist && md.Artist.value) || txt(md.Credit && md.Credit.value) || 'Unknown photographer';
+        var lic = txt(md.LicenseShortName && md.LicenseShortName.value);
+        return {url: ii.thumburl || ii.url, href: ii.descriptionurl, credit: '(c) ' + who + (lic ? ', ' + lic : '') + ' · Wikimedia Commons'};
+      });
+    });
+    commonsCache[q].catch(function(){ delete commonsCache[q]; });
+    return commonsCache[q];
+  }
+  function commonsPhotos(i, need){
+    var qs = commonsQuery(i), out = [], seen = {};
+    return qs.reduce(function(pr, q){
+      return pr.then(function(){
+        if(out.length >= need) return;
+        return commonsSearch(q).then(function(list){ list.forEach(function(ph){ if(out.length < need && !seen[ph.href]){ seen[ph.href] = 1; out.push(ph); } }); }, function(){});
+      });
+    }, Promise.resolve()).then(function(){ return out; });
+  }
+  // Links to reputable botanical sites, shown when iNaturalist has few photos
+  var OSU_PAGES = {0:"abies-grandis",1:"arbutus-unedo",2:"calocedrus-decurrens",3:"picea-sitchensis",4:"pinus-contorta-var-contorta",5:"pseudotsuga-menziesii",6:"thuja-plicata",7:"acer-circinatum",8:"acer-glabrum-var-douglasii",9:"acer-macrophyllum",10:"alnus-rubra",11:"carpinus-caroliniana",12:"carpinus-japonica",13:"cercis-canadensis",14:"cercis-occidentalis",15:"crataegus-douglasii",16:"frangula-purshiana",17:"fraxinus-latifolia",18:"malus-fusca",19:"populus-trichocarpa",20:"prunus-emarginata",21:"prunus-virginiana-var-demissa",26:"arbutus-unedo",27:"ceanothus-thyrsiflorus",28:"elaeagnus-pungens",29:"morella-californica",30:"osmanthus-burkwoodii",31:"pittosporum-heterophyllum",32:"pyracantha-coccinea",34:"viburnum-tinus",35:"amelanchier-alnifolia",36:"ceanothus-sanguineus",37:"chaenomeles-speciosa",38:"cornus-sericea",39:"cornus-sericea",40:"corylus-cornuta-var-californica",41:"holodiscus-discolor",42:"lonicera-involucrata",43:"oemleria-cerasiformis",44:"philadelphus-lewisii",45:"physocarpus-capitatus",46:"ribes-sanguineum",47:"sambucus-cerulea",48:"sambucus-racemosa",49:"berberis-darwinii",50:"berberis-julianae",51:"mahonia-aquifolium",52:"pittosporum-tenuifolium",53:"aronia-melanocarpa",54:"berberis-thunbergii-var-atropurpurea",55:"rhus-aromatica-gro-low",56:"rhus-trilobata",57:"ribes-divaricatum",58:"rosa-nutkana",59:"rosa-pisocarpa",60:"rubus-parviflorus",61:"spiraea-douglasii",62:"symphoricarpos-albus",63:"viburnum-edule",64:"viburnum-opulus-var-americanum",65:"abelia-edward-goucher",66:"abelia-grandiflora",67:"berberis-verruculosa",68:"gaultheria-shallon",69:"mahonia-nervosa",70:"polystichum-munitum",71:"vaccinium-ovatum",73:"rosa-gymnocarpa",74:"rubus-spectabilis"};
+  function moreLinks(i, d, el){
+    var sci = d.inat.replace(/×\s*/g, '').trim(), links = [];
+    if(OSU_PAGES[i]) links.push(['OSU Landscape Plants', 'https://landscapeplants.oregonstate.edu/plants/' + OSU_PAGES[i]]);
+    links.push(['Morton Arboretum', 'https://mortonarb.org/search/?search_string=' + encodeURIComponent(sci)]);
+    if(/^Native/.test(d.origin)) links.push(['WNPS Native Plant Directory', 'https://www.wnps.org/native-plant-directory']);
+    links.push(['UW Botanic Gardens collections', 'https://depts.washington.edu/uwbg/gardens/bgbase.php']);
+    el.textContent = 'More photos: ';
+    links.forEach(function(l, k){
+      if(k) el.appendChild(document.createTextNode(' · '));
+      var a = document.createElement('a'); a.href = l[1]; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = l[0]; el.appendChild(a);
+    });
+    el.hidden = false;
   }
   $('piClose').onclick = function(){ $('plantDlg').close(); };
   function nextCombo(withCustom){
